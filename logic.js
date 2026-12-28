@@ -1,0 +1,11 @@
+// Escalator Panic: your phone is upstairs, and the only stairs go down. Three lanes; a row moves down every beat.
+export const LANES = 3, ROWS = 9, SHOPS = [{ name: 'Quiet Tuesday', need: 30, beat: 0.95, fill: 0.34 }, { name: 'Saturday', need: 40, beat: 0.8, fill: 0.44 }, { name: 'Diwali sale', need: 50, beat: 0.66, fill: 0.5 }], WHO = ['aunty', 'uncle', 'bags', 'child', 'trolley'];
+// The open way goes up one lane, and sometimes one step to the side: that place is kept free too.
+const row = (g) => { const l = [0, 1, 2].map(() => (g.r() < g.v.fill ? WHO[Math.floor(g.r() * 5)] : null)); l[g.open] = null; if (g.r() < 0.45) { const near = [g.open - 1, g.open + 1].filter((i) => i >= 0 && i < 3); g.open = near[Math.floor(g.r() * near.length)]; l[g.open] = null; } return l; };
+export function start(k, r = Math.random) { const g = { k, v: SHOPS[k], r, open: 1, rows: [], lane: 1, at: 3, high: 0, t: 0, done: false, news: [], breath: 1, clock: SHOPS[k].need * SHOPS[k].beat * 0.7 + 9 }; for (let i = 0; i < ROWS + 3; i++) g.rows.push(i < 5 ? [null, null, null] : row(g)); return g; }
+export const free = (g, lane, at) => lane >= 0 && lane < 3 && at >= 0 && !g.rows[at]?.[lane];
+// up: one step. Every step costs breath; it comes back when you wait.
+export function move(g, d) { if (g.done) return false; if (d === 'up') { if (g.breath < 0.18) { g.news.push('puff'); return false; } if (!free(g, g.lane, g.at + 1)) { g.news.push('bump'); return false; } g.at++; g.high++; g.breath -= 0.18; } else { const l = g.lane + (d === 'left' ? -1 : 1); if (!free(g, l, g.at)) { g.news.push('bump'); return false; } g.lane = l; } g.news.push('step'); if (g.at > 5) scroll(g); if (g.high >= g.v.need) g.done = 'top'; return true; }
+const scroll = (g) => { g.rows.shift(); g.rows.push(row(g)); g.at--; };
+export function step(g, dt) { if (g.done) return g; g.t += dt; g.breath = Math.min(1, g.breath + dt * 0.62); g.clock -= dt; g.beat = (g.beat ?? 0) + dt; if (g.beat >= g.v.beat) { g.beat -= g.v.beat; g.high--; scroll(g); g.news.push('beat'); if (g.at < 0) g.done = 'down'; } if (g.clock <= 0 && !g.done) g.done = 'late'; return g; }
+export const stars = (g) => (g.done !== 'top' ? 0 : g.clock > 11 ? 3 : g.clock > 5 ? 2 : 1);
